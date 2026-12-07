@@ -70,6 +70,14 @@ class IconifiedAnnex(DMSMainFile):
 
     def update(self, the_file, obj_file):
         """ """
+        esign = self.obj.metadata["scanner"] == u"_api_esign_"
+        # a file signed in an esign session that does not await it is not updated
+        if esign and not self._is_esign_file_awaited(the_file.UID()):
+            logger.error("File at \"{0}\" with scan_id \"{1}\" was not updated because "
+                         "it is not awaited by its esign session!".format(
+                             "/".join(the_file.getPhysicalPath()),
+                             self.scan_fields['scan_id']))
+            return
         # versionate annex before the scanned file is reinjected
         if api.portal.get_registry_record(
                 'version_when_scanned_file_reinjected',
@@ -92,7 +100,7 @@ class IconifiedAnnex(DMSMainFile):
         # update scan attributes like 'pages_number', 'scan_date', ...
         self.set_scan_attr(the_file)
         # if using imio.esign, update the session state
-        if self.obj.metadata["scanner"] == u"_api_esign_":
+        if esign:
             self._update_esign_session(the_file.UID())
         notify(ObjectModifiedEvent(the_file))
         logger.info("File at \"{0}\" with scan_id \"{1}\" was updated!".format(

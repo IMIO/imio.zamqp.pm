@@ -70,6 +70,7 @@ class TestOverrides(BaseTestCase):
         uids = [brain.UID for brain in meeting.get_items(ordered=True, the_objects=False)]
         self.request.form['form.widgets.uids'] = u','.join(uids)
         self.request.form['form.widgets.pod_template'] = u'itemTemplate__output_format__odt'
+        self.request.form['form.widgets.store_generated_document'] = u'1'
         form.update()
         form.handleApply(form, None)
         items = meeting.get_items(ordered=True)
