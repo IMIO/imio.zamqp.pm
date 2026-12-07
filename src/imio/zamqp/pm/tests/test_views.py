@@ -58,15 +58,10 @@ class TestInsertBarcodeView(BaseTestCase):
         self.assertEqual(messages[-1].message, translated_msg)
 
     def test_barcode_inserted_only_once(self):
-        """ """
+        """Once the barcode is inserted, it may not be inserted again."""
         self._check_barcode_inserted_correctly()
-        # call again
-        self.view()
-        messages = IStatusMessage(self.request).show()
-        translated_msg = translate(u'barcode_already_inserted',
-                                   domain='imio.zamqp.pm',
-                                   context=self.request)
-        self.assertEqual(messages[-1].message, translated_msg)
+        self.assertFalse(self.view.may_insert_barcode())
+        self.assertRaises(Unauthorized, self.view)
 
     def test_corrupted_pdf_does_not_break_view(self):
         """ """
@@ -156,6 +151,7 @@ class TestInsertBarcodeView(BaseTestCase):
 
     def test_leadingIcons_barcode(self):
         """When a barcode is inserted into a file, a relevant leading icon is displayed."""
+        self.meetingConfig.setAnnexEditorMayInsertBarcode(True)
         self.changeUser('pmCreator1')
         item = self.create('MeetingItem')
         # use a PDF file
@@ -177,6 +173,7 @@ class TestInsertBarcodeView(BaseTestCase):
         """If parameter version_when_barcode_inserted is True, the annex
            is versionned when the barcode is inserted so it is possible
            to fall back to original file."""
+        self.meetingConfig.setAnnexEditorMayInsertBarcode(True)
         self.changeUser('pmCreator1')
         item = self.create('MeetingItem')
         # use a PDF file

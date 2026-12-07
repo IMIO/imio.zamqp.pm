@@ -8,6 +8,12 @@ Changelog
   when its esign session does not await it, see `DMSMainFile._is_esign_file_awaited`,
   an error is logged. Requires `imio.zamqp.core>=0.13.2` (PARAF-587).
   [gbastien]
+- Added GitHub Actions tests and fixed tests: the test layer loads the
+  `Products.PloneMeeting` testing ZCML instead of `includeDependencies`
+  (ZCML conflict), barcode tests enable `MeetingConfig.annexEditorMayInsertBarcode`
+  and a barcode can not be inserted twice, the store items template as annex
+  batch action needs the `store_generated_document` field.
+  [gbastien]
 
 
 0.22 (2026-07-31)

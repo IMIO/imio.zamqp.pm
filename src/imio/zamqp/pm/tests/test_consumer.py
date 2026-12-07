@@ -135,6 +135,7 @@ class TestConsumer(BaseTestCase):
         api.portal.set_registry_record('version_when_barcode_inserted', True, interface=IImioZamqpPMSettings)
         api.portal.set_registry_record('version_when_scanned_file_reinjected', True, interface=IImioZamqpPMSettings)
         annex_updater = self._get_consumer_object()
+        self.meetingConfig.setAnnexEditorMayInsertBarcode(True)
         self.changeUser('pmCreator1')
         item = self.create('MeetingItem')
         # use a PDF file

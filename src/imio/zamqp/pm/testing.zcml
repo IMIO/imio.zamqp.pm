@@ -7,7 +7,7 @@
   <include file="configure.zcml" />
   <include package="collective.monkeypatcher" />
   <includeOverrides file="overrides.zcml" />
-  <includeDependencies package="." />
+  <include package="Products.PloneMeeting" file="testing.zcml" />
 
   <genericsetup:registerProfile
       name="testing"
