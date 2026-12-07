@@ -4,6 +4,8 @@ from collective.iconifiedcategory.utils import get_category_object
 from collective.zamqp.message import Message
 from collective.zamqp.message import MessageArrivedEvent
 from datetime import datetime
+from imio.esign.adapters import ISignable
+from imio.esign.utils import remove_session
 from imio.zamqp.pm.interfaces import IIconifiedAnnex
 from imio.zamqp.pm.interfaces import IImioZamqpPMSettings
 from imio.zamqp.pm.testing import NEW_FILE_CONTENT
@@ -11,6 +13,7 @@ from imio.zamqp.pm.tests.base import BaseTestCase
 from imio.zamqp.pm.tests.base import DEFAULT_SCAN_ID
 from imio.zamqp.pm.utils import next_scan_id_pm
 from plone import api
+from Products.PloneMeeting.esign.utils import _add_annexes_to_sign_session
 from zope.event import notify
 from zope.interface import alsoProvides
 
@@ -20,10 +23,13 @@ DEFAULT_BODY_PATTERN = """ccopy_reg\n_reconstructor\np1\n(cimio.dataexchange.cor
 
 class TestConsumer(BaseTestCase):
 
-    def _get_consumer_object(self, scan_id=None):
-        """ """
+    def _get_consumer_object(self, scan_id=None, esign=False):
+        """When p_esign is True, the message is a file signed in Paraphéo."""
         from imio.zamqp.pm.consumer import IconifiedAnnex
-        msg = Message(body=DEFAULT_BODY_PATTERN.format(scan_id or DEFAULT_SCAN_ID))
+        body = DEFAULT_BODY_PATTERN.format(scan_id or DEFAULT_SCAN_ID)
+        if esign:
+            body = body.replace("Vpc-scan01", "V_api_esign_")
+        msg = Message(body=body)
         annex_updater = IconifiedAnnex(folder='', document_type='', message=msg)
         return annex_updater
 
@@ -76,6 +82,50 @@ class TestConsumer(BaseTestCase):
         # annex2 was not updated
         self.assertEqual(annex2.modified(), annex2_modified)
         self.assertEqual(annex2.file.getSize(), annex2_file_size)
+
+    def test_consumer_update_esign(self):
+        """A file signed in Paraphéo is only updated when its esign session awaits it,
+           so a file returned by a session deleted in the application but not in Paraphéo
+           does not overwrite the file, added to another session since or not."""
+        cfg, annex_type, pod_template, pod_template_uid, item, meeting, held_pos1, held_pos2 = \
+            self._setup_esign()
+        annex_updater = self._get_consumer_object(esign=True)
+        self.assertEqual(annex_updater.obj.metadata["scanner"], u"_api_esign_")
+        annex = self.addAnnex(item, to_sign=True, annexFile=self.annexFilePDF)
+        annex.scan_id = next_scan_id_pm()
+        annex.reindexObject(idxs=['scan_id'])
+        self.assertEqual(annex.scan_id, DEFAULT_SCAN_ID)
+        signers = ISignable(item).get_signers()
+
+        # not in a session
+        annex_updater.create_or_update()
+        self.assertNotEqual(annex.file.data, NEW_FILE_CONTENT)
+        self.assertFalse(annex.signed)
+        # in a session that was not sent to Paraphéo
+        session_id, session = _add_annexes_to_sign_session(item, [annex], cfg, pod_template, signers)[0]
+        annex_updater.create_or_update()
+        self.assertNotEqual(annex.file.data, NEW_FILE_CONTENT)
+        self.assertFalse(annex.signed)
+        # in a session that awaits it
+        session['state'] = 'to_sign'
+        annex_updater.create_or_update()
+        self.assertEqual(annex.file.data, NEW_FILE_CONTENT)
+        self.assertTrue(annex.signed)
+        self.assertEqual(session['files'][0]['status'], 'received')
+        self.assertEqual(session['state'], 'finalized')
+        # returned again, by a duplicate session in Paraphéo, already received
+        annex.signed = False
+        annex_updater.create_or_update()
+        self.assertFalse(annex.signed)
+        # the session was deleted then the annex added to a new session, sent or not
+        remove_session(session_id)
+        annex_updater.create_or_update()
+        self.assertFalse(annex.signed)
+        # the received file is not a PDF in tests
+        session_id, session = _add_annexes_to_sign_session(
+            item, [annex], cfg, pod_template, signers, check_is_pdf=False)[0]
+        annex_updater.create_or_update()
+        self.assertFalse(annex.signed)
 
     def test_consumer_update_annex_with_inserted_barcode(self):
         """Create an item with a PDF annex, insert the barcode then update it.

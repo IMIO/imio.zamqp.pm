@@ -4,7 +4,10 @@ Changelog
 0.23 (unreleased)
 -----------------
 
-- Nothing changed yet.
+- In `IconifiedAnnex.update`, do not update an annex with a file signed in Paraphéo
+  when its esign session does not await it, see `DMSMainFile._is_esign_file_awaited`,
+  an error is logged. Requires `imio.zamqp.core>=0.13.2` (PARAF-587).
+  [gbastien]
 
 
 0.22 (2026-07-31)
