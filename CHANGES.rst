@@ -1,7 +1,7 @@
 Changelog
 =========
 
-0.23 (unreleased)
+0.23 (2026-12-08)
 -----------------
 
 - In `IconifiedAnnex.update`, do not update an annex with a file signed in Paraphéo
